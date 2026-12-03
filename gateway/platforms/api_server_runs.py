@@ -284,7 +284,9 @@ def _initialize_run_state(self, *, store_factory) -> None:
 
 def _http_routes(self) -> list[tuple[str, str, Any]]:
     return [
-        ("POST", "/v1/runs", self._handle_runs), ("GET", "/v1/runs/{run_id}", self._handle_get_run),
+        ("POST", "/v1/runs", self._handle_runs),
+        ("GET", "/v1/runs", self._handle_list_runs),
+        ("GET", "/v1/runs/{run_id}", self._handle_get_run),
         ("GET", "/v1/runs/{run_id}/events", self._handle_run_events),
         ("POST", "/v1/runs/{run_id}/approval", self._handle_run_approval),
         ("POST", "/v1/runs/{run_id}/clarify", self._handle_run_clarify),
@@ -1244,6 +1246,27 @@ def _load_owned_run(self, request, *, _api_server, permission: Optional[str], ac
     if status is None:
         return run_id, None, agent, task, _run_not_found(_openai_error, run_id)
     return run_id, status, agent, task, None
+
+
+async def _handle_list_runs(self, request: web.Request, *, _api_server) -> web.Response:
+    """GET /v1/runs — list the runs owned by the requesting profile, newest first."""
+    auth_err = self._check_run_auth(request, permission="status")
+    if auth_err is not None:
+        return auth_err
+    scope = self._run_idempotency_scope(request)
+    session_filter = (request.query.get("session_id") or "").strip() or None
+    active_only = _api_server._coerce_request_bool(request.query.get("active"), default=False)
+    runs = []
+    for run_id, status in list(self._run_statuses.items()):
+        if self._run_owners.get(run_id) != scope:
+            continue
+        if session_filter is not None and status.get("session_id") != session_filter:
+            continue
+        if active_only and status.get("status") in TERMINAL_STATUSES:
+            continue
+        runs.append(dict(status))
+    runs.sort(key=lambda r: r.get("created_at") or 0, reverse=True)
+    return web.json_response(runs)
 
 
 async def _handle_get_run(self, request: web.Request, *, _api_server) -> web.Response:

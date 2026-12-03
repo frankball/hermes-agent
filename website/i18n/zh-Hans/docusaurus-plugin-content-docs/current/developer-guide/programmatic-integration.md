@@ -86,6 +86,7 @@ Pi-mono RPC 规范（[issue #360](https://github.com/NousResearch/hermes-agent/i
 POST /v1/chat/completions        OpenAI Chat Completions（通过 SSE 流式传输）
 POST /v1/responses               OpenAI Responses API（有状态）
 POST /v1/runs                    启动一次运行，返回 run_id（202）
+GET  /v1/runs                    列出请求方 profile 拥有的运行
 GET  /v1/runs/{id}               运行状态
 GET  /v1/runs/{id}/events        生命周期事件的 SSE 流
 POST /v1/runs/{id}/approval      解决待处理的审批

@@ -511,6 +511,22 @@ foreign transcript in parallel with its live owner. To work on a chat from
 another surface, attach through the gateway WebSocket (a `prompt.submit` on the
 shared session) instead of the OpenAI-compatible routes.
 
+### GET /v1/runs
+
+List the runs owned by the requesting profile as a JSON array, newest first. Each element has the same shape as `GET /v1/runs/{run_id}` (below). A run the requesting profile does not own is omitted, not reported as a 404.
+
+```json
+[
+  {"object": "hermes.run", "run_id": "run_abc123", "status": "completed", "session_id": "space-session"},
+  {"object": "hermes.run", "run_id": "run_def456", "status": "running", "session_id": "space-session"}
+]
+```
+
+Two optional query filters:
+
+- `?session_id=…` — keep only runs whose `session_id` exactly matches the value. An empty or whitespace-only value is treated as no filter.
+- `?active=true` — keep only non-terminal runs (`status` not one of `completed`, `failed`, `cancelled`, `interrupted`). Absent, `false`, or any non-bool value is treated as no filter.
+
 ### GET /v1/runs/\{run_id\}
 
 Poll the current run state. This is useful for dashboards that need status without holding an SSE connection open, or for UIs that reconnect after navigation.
@@ -805,10 +821,12 @@ to the routed profile**:
 - Unprefixed routes and `/p/default/...` keep using the default profile's key.
 - A named profile with no `API_SERVER_KEY` of its own fails closed — its
   prefix is unreachable until you set one.
-- Runs are per-profile scoped: `/v1/runs/{run_id}` and its `events`, `stop`,
-  `steer`, and `approval` routes only answer for the profile that created
-  the run (including runs started via `/api/sessions/{id}/chat/stream`);
-  another profile's run id returns `404`, never `403`.
+- Runs are per-profile scoped: `GET /v1/runs` lists only the requesting
+  profile's runs (another profile's runs are omitted, not `404`), and
+  `/v1/runs/{run_id}` and its `events`, `stop`, `steer`, and `approval`
+  routes only answer for the profile that created the run (including runs
+  started via `/api/sessions/{id}/chat/stream`); another profile's run id
+  returns `404`, never `403`.
 
 :::warning Breaking change (July 2026)
 Before this fix, a valid default-profile key was accepted on any
